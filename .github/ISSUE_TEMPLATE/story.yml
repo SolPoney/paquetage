@@ -1,0 +1,21 @@
+name: User story
+description: Nouvelle fonctionnalité vue côté utilisateur
+labels: [story]
+body:
+  - type: textarea
+    attributes:
+      label: Story
+      value: "En tant que …, je veux … afin de …"
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: Critères d'acceptation (Gherkin)
+      value: |
+        Étant donné …
+        Quand …
+        Alors …
+    validations: { required: true }
+  - type: dropdown
+    attributes:
+      label: Priorité (MoSCoW)
+      options: [Must, Should, Could, Won't]
