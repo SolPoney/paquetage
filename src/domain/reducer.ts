@@ -22,7 +22,8 @@ export type Action =
   | { type: 'item/move'; categoryId: string; sectionId: string; id: string; delta: -1 | 1 }
   | { type: 'item/toggle'; categoryId: string; sectionId: string; id: string }
   | { type: 'settings/theme'; theme: Theme }
-  | { type: 'state/replace'; state: State };
+  | { type: 'state/replace'; state: State }
+  | { type: 'state/merge'; categories: Category[] };
 
 export const emptyState = (): State => ({
   version: 1,
@@ -143,5 +144,18 @@ export function reducer(state: State, action: Action): State {
       return { ...state, settings: { ...state.settings, theme: action.theme } };
     case 'state/replace':
       return action.state;
+    case 'state/merge':
+      // Nouveaux identifiants : importer deux fois le même fichier ne crée pas de collision.
+      return {
+        ...state,
+        categories: [
+          ...state.categories,
+          ...action.categories.map((c) => ({
+            ...c,
+            id: newId(),
+            sections: c.sections.map((sec) => ({ ...sec, id: newId(), items: sec.items.map((i) => ({ ...i, id: newId() })) })),
+          })),
+        ],
+      };
   }
 }
