@@ -1,7 +1,7 @@
 {
   "name": "paquetage",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Listes de bagages par catégorie — app Android hors ligne, accessible (RGAA).",
   "type": "module",
   "license": "MIT",

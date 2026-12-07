@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Ring } from '../components/Ring';
 import { ActionsMenu } from '../components/ActionsMenu';
 import { ConfirmDialog, ItemDialog, NameDialog } from '../components/Forms';
 import { Layout } from '../components/Layout';
@@ -25,9 +26,9 @@ export function CategoryView({ id }: { id: string }) {
   const category = state.categories.find((c) => c.id === id);
   if (!category) {
     return (
-      <Layout title="Catégorie introuvable" back={{ href: href.home, label: 'Retour aux catégories' }}>
-        <p>Cette catégorie n’existe pas ou a été supprimée.</p>
-        <a href={href.home}>Revenir à mes catégories</a>
+      <Layout title="Liste introuvable" back={{ href: href.home, label: 'Retour aux listes' }}>
+        <p>Cette liste n’existe pas ou a été supprimée.</p>
+        <a href={href.home}>Revenir à mes listes</a>
       </Layout>
     );
   }
@@ -39,6 +40,18 @@ function CategoryScreen({ category: c }: { category: Category }) {
   const [modal, setModal] = useState<Modal>({ kind: 'none' });
   const close = () => setModal({ kind: 'none' });
   const total = categoryProgress(c);
+  // Sections repliées : au départ, celles qui sont déjà complètes.
+  const [collapsed, setCollapsed] = useState<Set<string>>(
+    () => new Set(c.sections.filter((s) => s.items.length > 0 && s.items.every((i) => i.packed)).map((s) => s.id)),
+  );
+  const allCollapsed = c.sections.length > 0 && c.sections.every((s) => collapsed.has(s.id));
+  const toggleSection = (id: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const toggle = (section: Section, item: Item) => {
     const willPack = !item.packed;
@@ -63,20 +76,20 @@ function CategoryScreen({ category: c }: { category: Category }) {
   return (
     <Layout
       title={c.name}
-      back={{ href: href.home, label: 'Retour aux catégories' }}
+      back={{ href: href.home, label: 'Retour aux listes' }}
       actions={
         <ActionsMenu
-          label={`Actions pour la catégorie ${c.name}`}
+          label={`Actions pour la liste ${c.name}`}
           icon="⋮"
           actions={[
             { label: 'Renommer', onSelect: () => setModal({ kind: 'renameCategory' }) },
             { label: 'Dupliquer comme modèle', onSelect: () => setModal({ kind: 'duplicate' }) },
             { label: 'Refaire le sac (tout décocher)', onSelect: () => setModal({ kind: 'unpack' }), disabled: total.packed === 0 },
             {
-              label: 'Supprimer la catégorie',
+              label: 'Supprimer la liste',
               danger: true,
               onSelect: () => {
-                destructive({ type: 'category/remove', id: c.id }, `Catégorie ${c.name} supprimée`);
+                destructive({ type: 'category/remove', id: c.id }, `Liste ${c.name} supprimée`);
                 navigate(href.home);
               },
             },
@@ -85,17 +98,35 @@ function CategoryScreen({ category: c }: { category: Category }) {
       }
     >
       <div className="summary">
-        <p className="progress-text">{progressLabel(total)}</p>
-        <progress max={total.total || 1} value={total.packed} aria-hidden="true" />
-        <div className="field check toggle">
+        <Ring {...total} size={72} />
+        <div className="summary-text">
+          <p className="progress-text">{progressLabel(total)}</p>
+          {total.total > total.packed && (
+            <p className="hint">
+              Il reste {total.total - total.packed} objet{total.total - total.packed > 1 ? 's' : ''} à préparer.
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="toolbar">
+        <div className="field check pill">
           <input
             id="hide-packed"
             type="checkbox"
             checked={c.hidePacked}
             onChange={() => dispatch({ type: 'category/toggleHidePacked', id: c.id })}
           />
-          <label htmlFor="hide-packed">Afficher seulement ce qui manque</label>
+          <label htmlFor="hide-packed">Seulement ce qui manque</label>
         </div>
+        {c.sections.length > 1 && (
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(c.sections.map((s) => s.id)))}
+          >
+            {allCollapsed ? 'Tout déplier' : 'Tout replier'}
+          </button>
+        )}
       </div>
 
       {c.sections.length === 0 && <p className="empty">Commencez par ajouter une section, par exemple « Documents ».</p>}
@@ -104,17 +135,29 @@ function CategoryScreen({ category: c }: { category: Category }) {
         const sp = sectionProgress(s);
         const visible = c.hidePacked ? s.items.filter((i) => !i.packed) : s.items;
         const headingId = `h-${s.id}`;
+        const bodyId = `b-${s.id}`;
+        const isCollapsed = collapsed.has(s.id);
         return (
-          <section key={s.id} className="section" aria-labelledby={headingId}>
+          <section key={s.id} className={sp.total > 0 && sp.packed === sp.total ? 'section complete' : 'section'} aria-labelledby={headingId}>
             <div className="section-head">
-              <h2 id={headingId}>
-                {s.name}{' '}
-                <span className="count" aria-hidden="true">
-                  {sp.packed}/{sp.total}
-                </span>
-                <span className="sr-only">
-                  , {sp.packed} sur {sp.total} dans le sac
-                </span>
+              <h2>
+                <button
+                  id={headingId}
+                  type="button"
+                  className="section-toggle"
+                  aria-expanded={!isCollapsed}
+                  aria-controls={bodyId}
+                  onClick={() => toggleSection(s.id)}
+                >
+                  <span className="caret" aria-hidden="true" />
+                  <span className="section-name">{s.name}</span>
+                  <span className="count" aria-hidden="true">
+                    {sp.total > 0 && sp.packed === sp.total ? '✓ Prêt' : `${sp.packed}/${sp.total}`}
+                  </span>
+                  <span className="sr-only">
+                    , {sp.packed} sur {sp.total} dans le sac
+                  </span>
+                </button>
               </h2>
               <ActionsMenu
                 label={`Actions pour la section ${s.name}`}
@@ -130,7 +173,8 @@ function CategoryScreen({ category: c }: { category: Category }) {
                 ]}
               />
             </div>
-
+            <progress className="mini" max={sp.total || 1} value={sp.packed} aria-hidden="true" />
+            <div id={bodyId} hidden={isCollapsed}>
             {c.hidePacked && sp.total > 0 && visible.length === 0 ? (
               <p className="done">Section complète</p>
             ) : (
@@ -197,6 +241,7 @@ function CategoryScreen({ category: c }: { category: Category }) {
               <span aria-hidden="true">+ </span>Ajouter un objet{' '}
               <span className="sr-only">dans {s.name}</span>
             </button>
+            </div>
           </section>
         );
       })}
@@ -209,8 +254,8 @@ function CategoryScreen({ category: c }: { category: Category }) {
 
       <NameDialog
         open={modal.kind === 'renameCategory'}
-        title="Renommer la catégorie"
-        label="Nom de la catégorie"
+        title="Renommer la liste"
+        label="Nom de la liste"
         submitLabel="Enregistrer"
         initial={c.name}
         onClose={close}
@@ -218,7 +263,7 @@ function CategoryScreen({ category: c }: { category: Category }) {
       />
       <NameDialog
         open={modal.kind === 'duplicate'}
-        title="Dupliquer la catégorie"
+        title="Dupliquer la liste"
         label="Nom de la copie"
         submitLabel="Dupliquer"
         initial={`${c.name} (copie)`}

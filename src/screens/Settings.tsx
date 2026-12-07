@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ChangeEvent } from 'react';
-import { ConfirmDialog } from '../components/Forms';
+import { Dialog } from '../components/Dialog';
 import { Layout } from '../components/Layout';
 import type { State, Theme } from '../domain/schema';
 import { buildAustralia } from '../domain/seed';
@@ -43,7 +43,7 @@ export function Settings() {
   };
 
   return (
-    <Layout title="Réglages" back={{ href: href.home, label: 'Retour aux catégories' }}>
+    <Layout title="Réglages" back={{ href: href.home, label: 'Retour aux listes' }}>
       <section aria-labelledby="h-backup" className="panel">
         <h2 id="h-backup">Sauvegarde</h2>
         <p>Vos listes sont enregistrées uniquement sur ce téléphone. Exportez-les pour les garder à l’abri ou les copier sur un autre appareil.</p>
@@ -65,7 +65,7 @@ export function Settings() {
             aria-invalid={importError ? true : undefined}
           />
           <p id={`${fileId}-hint`} className="hint">
-            L’import remplace toutes les listes actuelles, après confirmation.
+            Vous choisirez ensuite d’ajouter ces listes aux vôtres ou de tout remplacer.
           </p>
           {importError && (
             <p id={`${fileId}-err`} className="error" role="alert">
@@ -117,17 +117,39 @@ export function Settings() {
         </p>
       </section>
 
-      <ConfirmDialog
-        open={pending !== null}
-        title="Remplacer toutes vos listes ?"
-        body={`Le fichier contient ${pending?.categories.length ?? 0} catégorie(s). Vos listes actuelles seront remplacées. Pensez à exporter d’abord si besoin.`}
-        confirmLabel="Remplacer"
-        onClose={() => setPending(null)}
-        onConfirm={() => {
-          if (pending) dispatch({ type: 'state/replace', state: pending });
-          announce('Sauvegarde importée');
-        }}
-      />
+      <Dialog open={pending !== null} title="Importer cette sauvegarde" onClose={() => setPending(null)}>
+        <p>
+          Le fichier contient {pending?.categories.length ?? 0} liste(s) :{' '}
+          {pending?.categories.map((c) => c.name).join(', ')}.
+        </p>
+        <div className="dialog-actions stacked">
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              if (pending) dispatch({ type: 'state/merge', categories: pending.categories });
+              setPending(null);
+              announce('Listes ajoutées');
+            }}
+          >
+            Ajouter à mes listes
+          </button>
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => {
+              if (pending) dispatch({ type: 'state/replace', state: pending });
+              setPending(null);
+              announce('Toutes les listes ont été remplacées');
+            }}
+          >
+            Remplacer toutes mes listes
+          </button>
+          <button type="button" className="btn" onClick={() => setPending(null)}>
+            Annuler
+          </button>
+        </div>
+      </Dialog>
     </Layout>
   );
 }

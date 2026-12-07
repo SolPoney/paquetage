@@ -17,7 +17,7 @@ Légende : **C** conforme · **NA** non applicable · **À vérifier** = test ma
 | 4 | Multimédia | NA | — |
 | 5 | Tableaux | NA | Aucun tableau de données dans l'app. |
 | 6 | Liens | C | Intitulés explicites ; carte de catégorie = un seul lien « Australie, 23 sur 41 dans le sac ». |
-| 7 | Scripts | C | Composants natifs ; menus = boutons de divulgation (`aria-expanded`, `aria-controls`, Échap, retour du focus) ; changements de contexte uniquement à l'initiative de l'utilisateur ; messages de statut en `role="status"` (7.5). |
+| 7 | Scripts | C | Composants natifs ; sections repliables = bouton de divulgation dans le `h2` (`aria-expanded`, `aria-controls`) ; cases rondes = `<input type=checkbox>` natif restylé (sémantique intacte, rendu système en contraste élevé) ; menus = boutons de divulgation (`aria-expanded`, `aria-controls`, Échap, retour du focus) ; changements de contexte uniquement à l'initiative de l'utilisateur ; messages de statut en `role="status"` (7.5). |
 | 8 | Éléments obligatoires | C | `lang="fr"`, doctype, titre de page unique par écran (8.6) mis à jour à chaque navigation. |
 | 9 | Structuration | C | Un `h1` par écran, `h2` par section, `<section aria-labelledby>`, listes `ul/li`, `<header>`/`<main>`. |
 | 10 | Présentation | C / À vérifier | Focus visible 3 px contrasté (10.7), unités `rem`, zoom 200 % et texte système agrandi sans perte (10.4), reflow 320 px (10.11), `forced-colors` géré. **À vérifier** : police système Android à 200 %. |
