@@ -2,6 +2,14 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
+## [1.1.0] — 2026-12-08
+### Modifié
+- Refonte visuelle : cartes avec anneau de progression, sections en cartes **repliables** (« Tout replier »),
+  sections complètes repliées et marquées « ✓ Prêt », cases rondes, menus plus discrets.
+- Vocabulaire : « listes » (Australie, Check-list voyage…) qui contiennent des sections.
+### Ajouté
+- Import : choix entre **ajouter** les listes du fichier ou **tout remplacer**.
+
 ## [1.0.0] — 2026-12-08
 ### Ajouté
 - Catégories, sections et objets (quantité, note, « à acheter »), avec modification, déplacement et suppression annulable.
