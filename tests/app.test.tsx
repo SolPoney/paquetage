@@ -31,9 +31,9 @@ const openAustralia = async (user: ReturnType<typeof userEvent.setup>) => {
 describe('parcours principal', () => {
   it('accueil : la catégorie Australie est là, avec sa progression lisible', async () => {
     setup();
-    expect(screen.getByRole('heading', { level: 1, name: 'Mes catégories' })).toHaveFocus();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mes listes' })).toHaveFocus();
     expect(screen.getByRole('link', { name: /Australie.*0 sur \d+ dans le sac/ })).toBeInTheDocument();
-    expect(document.title).toBe('Mes catégories — Paquetage');
+    expect(document.title).toBe('Mes listes — Paquetage');
   });
 
   it('cocher un objet met à jour la progression (US-10/11)', async () => {
@@ -48,7 +48,7 @@ describe('parcours principal', () => {
   it('« seulement ce qui manque » masque les objets cochés et garde le focus (US-12)', async () => {
     const { user } = setup();
     await openAustralia(user);
-    await user.click(screen.getByRole('checkbox', { name: 'Afficher seulement ce qui manque' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Seulement ce qui manque' }));
     await user.click(screen.getByRole('checkbox', { name: /^Passeport/ }));
     expect(screen.queryByRole('checkbox', { name: /^Passeport/ })).not.toBeInTheDocument();
     await act(() => new Promise((r) => requestAnimationFrame(() => r(null))));
@@ -79,10 +79,24 @@ describe('parcours principal', () => {
     expect(screen.getByRole('checkbox', { name: /^Passeport/ })).toBeInTheDocument();
   });
 
+  it('une section se replie et se déplie (bouton de divulgation)', async () => {
+    const { user } = setup();
+    await openAustralia(user);
+    const toggle = screen.getByRole('button', { name: /^Électronique, 0 sur \d+ dans le sac$/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('checkbox', { name: /^Écouteurs/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tout replier' }));
+    expect(screen.queryAllByRole('checkbox', { name: /^(?!Seulement)/ })).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Tout déplier' }));
+    expect(screen.getByRole('checkbox', { name: /^Écouteurs/ })).toBeVisible();
+  });
+
   it('le menu d’actions est un bouton de divulgation fermable avec Échap', async () => {
     const { user } = setup();
     await openAustralia(user);
-    const btn = screen.getByRole('button', { name: 'Actions pour la catégorie Australie' });
+    const btn = screen.getByRole('button', { name: 'Actions pour la liste Australie' });
     expect(btn).toHaveAttribute('aria-expanded', 'false');
     await user.click(btn);
     expect(btn).toHaveAttribute('aria-expanded', 'true');

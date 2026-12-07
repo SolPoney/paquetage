@@ -56,6 +56,14 @@ describe('reducer', () => {
     expect(JSON.stringify(before)).toBe(snapshot);
   });
 
+  it('fusion d’import : ajoute avec de nouveaux identifiants', () => {
+    const s = run(...base());
+    const merged = reducer(s, { type: 'state/merge', categories: s.categories });
+    expect(merged.categories).toHaveLength(2);
+    expect(merged.categories[1]!.id).not.toBe('c');
+    expect(merged.categories[1]!.sections[0]!.items[0]!.name).toBe('Passeport');
+  });
+
   it('libellé quand tout est prêt', () => {
     expect(progressLabel({ packed: 3, total: 3 })).toBe('Tout est dans le sac (3)');
     expect(progressLabel({ packed: 0, total: 0 })).toBe('Aucun objet');
