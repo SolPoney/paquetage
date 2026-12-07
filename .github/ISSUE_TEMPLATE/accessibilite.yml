@@ -1,0 +1,11 @@
+name: Défaut d'accessibilité
+description: Un obstacle pour une personne utilisant une aide technique ou ayant un handicap
+labels: [accessibilité]
+body:
+  - type: input
+    attributes: { label: Critère RGAA concerné (si connu), placeholder: "ex. 11.1" }
+  - type: textarea
+    attributes: { label: Ce qui bloque, et sur quel écran }
+    validations: { required: true }
+  - type: input
+    attributes: { label: "Aide technique (TalkBack, zoom, clavier, contraste élevé…)" }

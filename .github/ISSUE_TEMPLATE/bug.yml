@@ -1,0 +1,12 @@
+name: Bug
+description: Quelque chose ne marche pas
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: Étapes pour reproduire }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Résultat attendu / obtenu }
+    validations: { required: true }
+  - type: input
+    attributes: { label: "Appareil, version d'Android, version de l'app" }
