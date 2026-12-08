@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/App';
 import { StoreProvider } from '../src/store';
 import { axeViolations } from './axe';
 
+const tree = () => (
+  <StoreProvider>
+    <App />
+  </StoreProvider>
+);
+
 const setup = () => {
   const user = userEvent.setup();
-  const view = render(
-    <StoreProvider>
-      <App />
-    </StoreProvider>,
-  );
+  const view = render(tree());
   return { user, ...view };
 };
 
@@ -72,8 +74,9 @@ describe('parcours principal', () => {
   it('supprimer puis annuler (US-04)', async () => {
     const { user } = setup();
     await openAustralia(user);
-    await user.click(screen.getByRole('button', { name: 'Actions pour Passeport' }));
-    await user.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await user.click(screen.getByRole('button', { name: 'Options pour Passeport' }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer Passeport' }));
+    expect(screen.getByRole('region', { name: 'Annulation' })).toHaveTextContent('Passeport supprimé');
     expect(screen.queryByRole('checkbox', { name: /^Passeport/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(screen.getByRole('checkbox', { name: /^Passeport/ })).toBeInTheDocument();
@@ -93,16 +96,79 @@ describe('parcours principal', () => {
     expect(screen.getByRole('checkbox', { name: /^Écouteurs/ })).toBeVisible();
   });
 
-  it('le menu d’actions est un bouton de divulgation fermable avec Échap', async () => {
+  it('la feuille d’options d’un objet montre toutes les actions, « Supprimer » en dernier', async () => {
     const { user } = setup();
     await openAustralia(user);
-    const btn = screen.getByRole('button', { name: 'Actions pour la liste Australie' });
-    expect(btn).toHaveAttribute('aria-expanded', 'false');
+    // Dernier objet d'une section : c'est là que l'ancien menu était coupé par la carte.
+    const sections = screen.getAllByRole('region').filter((r) => r.tagName === 'SECTION');
+    const last = within(sections.at(-1)!).getAllByRole('button', { name: /^Options pour / }).at(-1)!;
+    const name = last.textContent!.replace(/^.*Options pour /, '');
+    await user.click(last);
+    const sheet = screen.getByRole('dialog', { name });
+    const actions = within(sheet).getAllByRole('button').filter((b) => !/Fermer/.test(b.textContent ?? ''));
+    expect(actions.map((b) => b.textContent)).toEqual([
+      `Modifier ${name}`,
+      `Monter ${name}`,
+      `Descendre ${name}`,
+      `Supprimer ${name}`,
+    ]);
+    expect(actions.at(-1)).toBeEnabled();
+    await user.click(within(sheet).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(last).toHaveFocus();
+  });
+
+  it('la feuille d’options de la liste s’ouvre et se ferme en rendant le focus', async () => {
+    const { user } = setup();
+    await openAustralia(user);
+    const btn = screen.getByRole('button', { name: 'Options pour la liste Australie' });
+    expect(btn).toHaveAttribute('aria-haspopup', 'dialog');
     await user.click(btn);
-    expect(btn).toHaveAttribute('aria-expanded', 'true');
-    await user.keyboard('{Escape}');
-    expect(btn).toHaveAttribute('aria-expanded', 'false');
+    const sheet = screen.getByRole('dialog', { name: 'Liste « Australie »' });
+    expect(within(sheet).getByRole('button', { name: 'Supprimer la liste' })).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Fermer' }));
     expect(btn).toHaveFocus();
+  });
+
+  const swipe = (row: Element, dx: number) => {
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 300 + dx / 2, clientY: 101, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 300 + dx, clientY: 102, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(row, { clientX: 300 + dx, clientY: 102, pointerId: 1, pointerType: 'touch' });
+  };
+
+  it('glisser un objet vers la gauche le supprime, avec annulation', async () => {
+    const { user } = setup();
+    await openAustralia(user);
+    const row = screen.getByRole('checkbox', { name: /^Passeport/ }).closest('li')!;
+    swipe(row, -40); // trop court : rien ne se passe
+    expect(screen.getByRole('checkbox', { name: /^Passeport/ })).not.toBeChecked();
+    swipe(row, -200);
+    expect(screen.queryByRole('checkbox', { name: /^Passeport/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByRole('checkbox', { name: /^Passeport/ })).toBeInTheDocument();
+  });
+
+  it('un défilement vertical ne supprime rien', async () => {
+    const { user } = setup();
+    await openAustralia(user);
+    const row = screen.getByRole('checkbox', { name: /^Passeport/ }).closest('li')!;
+    fireEvent.pointerDown(row, { clientX: 300, clientY: 100, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerMove(row, { clientX: 200, clientY: 300, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerUp(row, { clientX: 200, clientY: 300, pointerId: 1, pointerType: 'touch' });
+    expect(screen.getByRole('checkbox', { name: /^Passeport/ })).toBeInTheDocument();
+  });
+
+  it('la suppression persiste après redémarrage de l’app', async () => {
+    const { user, unmount } = setup();
+    await openAustralia(user);
+    await user.click(screen.getByRole('button', { name: 'Options pour Passeport' }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer Passeport' }));
+    unmount();
+    render(tree()); // même localStorage : équivalent d'un redémarrage
+    await go(location.hash);
+    expect(screen.getByRole('heading', { level: 1, name: 'Australie' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /^Passeport/ })).not.toBeInTheDocument();
   });
 });
 
@@ -115,6 +181,14 @@ describe('accessibilité automatisée (axe-core, WCAG 2.2 AA)', () => {
   it('catégorie', async () => {
     const { user, container } = setup();
     await openAustralia(user);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('feuille d’options ouverte', async () => {
+    const { user, container } = setup();
+    await openAustralia(user);
+    await user.click(screen.getByRole('button', { name: 'Options pour Passeport' }));
+    expect(screen.getByRole('dialog', { name: 'Passeport' })).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
   });
 
