@@ -1,3 +1,4 @@
+import { mergeCategories } from './merge';
 import type { Category, Item, Section, State, Theme } from './schema';
 
 export const newId = (): string => crypto.randomUUID();
@@ -145,17 +146,7 @@ export function reducer(state: State, action: Action): State {
     case 'state/replace':
       return action.state;
     case 'state/merge':
-      // Nouveaux identifiants : importer deux fois le même fichier ne crée pas de collision.
-      return {
-        ...state,
-        categories: [
-          ...state.categories,
-          ...action.categories.map((c) => ({
-            ...c,
-            id: newId(),
-            sections: c.sections.map((sec) => ({ ...sec, id: newId(), items: sec.items.map((i) => ({ ...i, id: newId() })) })),
-          })),
-        ],
-      };
+      // Fusion par nom normalisé : n'ajoute que ce qui manque (voir domain/merge.ts).
+      return { ...state, categories: mergeCategories(state.categories, action.categories).categories };
   }
 }

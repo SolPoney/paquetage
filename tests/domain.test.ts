@@ -4,6 +4,8 @@ import { categoryProgress, progressLabel } from '../src/domain/progress';
 import { StateSchema } from '../src/domain/schema';
 import { buildAustralia } from '../src/domain/seed';
 import { matchSection, normalize } from '../src/domain/search';
+import { mergeCategories, mergeSummary } from '../src/domain/merge';
+import type { Category } from '../src/domain/schema';
 
 const run = (...actions: Action[]) => actions.reduce(reducer, emptyState());
 const base = (): Action[] => [
@@ -57,12 +59,10 @@ describe('reducer', () => {
     expect(JSON.stringify(before)).toBe(snapshot);
   });
 
-  it('fusion d’import : ajoute avec de nouveaux identifiants', () => {
+  it('fusion d’import : réimporter la même liste ne crée aucun doublon', () => {
     const s = run(...base());
     const merged = reducer(s, { type: 'state/merge', categories: s.categories });
-    expect(merged.categories).toHaveLength(2);
-    expect(merged.categories[1]!.id).not.toBe('c');
-    expect(merged.categories[1]!.sections[0]!.items[0]!.name).toBe('Passeport');
+    expect(merged.categories).toEqual(s.categories);
   });
 
   it('libellé quand tout est prêt', () => {
@@ -106,5 +106,68 @@ describe('recherche', () => {
   it('le nom de la section renvoie toute la section ; une recherche vide ne filtre rien', () => {
     expect(matchSection(section, 'plage')).toHaveLength(3);
     expect(matchSection(section, '   ')).toHaveLength(3);
+  });
+});
+
+describe('fusion d’import idempotente', () => {
+  const it_ = (name: string, extra: Partial<Category['sections'][number]['items'][number]> = {}) => ({
+    id: `i-${name}`, name, qty: 1, note: '', packed: false, toBuy: false, ...extra,
+  });
+  const cat = (name: string, sections: [string, ReturnType<typeof it_>[]][]): Category => ({
+    id: `c-${name}`, name, hidePacked: false, updatedAt: 1,
+    sections: sections.map(([n, items]) => ({ id: `s-${n}`, name: n, items })),
+  });
+
+  const existing = () => [
+    cat('Voyage (été)', [
+      ['Documents', [it_('Passeport', { packed: true, qty: 2, note: 'à garder' }), it_('Carte d’embarquement')]],
+      ['Gare', [it_('Billet')]],
+    ]),
+  ];
+  const incoming = () => [
+    cat('VOYAGE  (ete)', [
+      ['documents', [it_('passeport'), it_("Carte d'embarquement"), it_('Visa')]],
+      ['Gare', [it_('Billet'), it_('Composter'), it_('Quai')]],
+      ['Chaque matin', [it_('Gourde'), it_('Crème')]],
+    ]),
+    cat('Modèle', [
+      ['Sport', [it_('Short'), it_('T-shirt')]],
+      ['Plage', [it_('Short'), it_('T-shirt')]],
+    ]),
+  ];
+
+  it('n’ajoute que ce qui manque, dans l’ordre du fichier, sans toucher à l’existant', () => {
+    const { categories, added } = mergeCategories(existing(), incoming());
+    expect(added).toEqual({ categories: 1, sections: 3, items: 9 });
+    const v = categories[0]!;
+    expect(v.name).toBe('Voyage (été)');
+    expect(v.sections.map((s) => s.name)).toEqual(['Documents', 'Gare', 'Chaque matin']);
+    expect(v.sections[0]!.items.map((i) => i.name)).toEqual(['Passeport', 'Carte d’embarquement', 'Visa']);
+    expect(v.sections[0]!.items[0]).toMatchObject({ id: 'i-Passeport', packed: true, qty: 2, note: 'à garder' });
+    expect(v.sections[1]!.items.map((i) => i.name)).toEqual(['Billet', 'Composter', 'Quai']);
+    // Même nom dans deux sections différentes : les deux sont gardés.
+    expect(categories[1]!.sections.map((s) => s.items.map((i) => i.name))).toEqual([['Short', 'T-shirt'], ['Short', 'T-shirt']]);
+  });
+
+  it('relancer l’import ne change plus rien', () => {
+    const once = mergeCategories(existing(), incoming()).categories;
+    const twice = mergeCategories(once, incoming());
+    expect(twice.added).toEqual({ categories: 0, sections: 0, items: 0 });
+    expect(twice.categories).toEqual(once);
+    expect(mergeSummary(twice.added)).toMatch(/Rien à ajouter/);
+  });
+
+  it('ne modifie pas le tableau d’origine et reste conforme au schéma', () => {
+    const before = existing();
+    const snapshot = structuredClone(before);
+    const { categories } = mergeCategories(before, incoming());
+    expect(before).toEqual(snapshot);
+    expect(StateSchema.safeParse({ version: 1, categories, settings: { theme: 'system' } }).success).toBe(true);
+    expect(new Set(categories.flatMap((c) => c.sections.flatMap((s) => s.items.map((i) => i.id)))).size).toBe(3 + 9);
+  });
+
+  it('résumé lisible', () => {
+    expect(mergeSummary({ categories: 1, sections: 3, items: 9 })).toBe('Ajouté : 1 liste, 3 sections, 9 objets.');
+    expect(mergeSummary({ categories: 0, sections: 0, items: 1 })).toBe('Ajouté : 1 objet.');
   });
 });

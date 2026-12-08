@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { Dialog } from '../components/Dialog';
 import { Layout } from '../components/Layout';
 import type { State, Theme } from '../domain/schema';
+import { mergeCategories, mergeSummary } from '../domain/merge';
 import { buildAustralia } from '../domain/seed';
 import { exportTextFile } from '../exportFile';
 import { href } from '../router';
@@ -122,17 +123,24 @@ export function Settings() {
           Le fichier contient {pending?.categories.length ?? 0} liste(s) :{' '}
           {pending?.categories.map((c) => c.name).join(', ')}.
         </p>
+        <p className="hint">
+          « Compléter » n’ajoute que ce qui manque : une liste ou un objet portant déjà le même nom
+          (sans tenir compte des majuscules ni des accents) n’est pas ajouté une seconde fois.
+          Rien n’est supprimé, rien n’est décoché.
+        </p>
         <div className="dialog-actions stacked">
           <button
             type="button"
             className="btn primary"
             onClick={() => {
-              if (pending) dispatch({ type: 'state/merge', categories: pending.categories });
+              if (!pending) return;
+              const { added } = mergeCategories(state.categories, pending.categories);
+              dispatch({ type: 'state/merge', categories: pending.categories });
               setPending(null);
-              announce('Listes ajoutées');
+              announce(mergeSummary(added));
             }}
           >
-            Ajouter à mes listes
+            Compléter mes listes
           </button>
           <button
             type="button"

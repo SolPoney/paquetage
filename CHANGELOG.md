@@ -2,6 +2,16 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Ajouté
+- **Recherche dans une liste** : filtre au fil de la frappe (nom, note, section), sans tenir compte
+  des majuscules, accents ni apostrophes ; nombre de résultats annoncé ; « Effacer » et Échap.
+### Modifié
+- **Import « Compléter mes listes »** (remplace « Ajouter à mes listes ») : fusion par nom normalisé.
+  Une liste du même nom est complétée au lieu d'être dupliquée ; seuls les sections et objets absents
+  sont ajoutés, à la suite, dans l'ordre du fichier ; rien n'est supprimé, modifié ni décoché.
+  Réimporter le même fichier ne change plus rien. Résumé annoncé (« Ajouté : 1 liste, 14 sections, 85 objets. »).
+
 ## [1.2.0] — 2026-12-08
 ### Corrigé
 - **Impossible de supprimer un objet** : le menu d'actions, en position absolue dans une carte de section
