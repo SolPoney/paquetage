@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Ring } from '../components/Ring';
 import { ActionsMenu } from '../components/ActionsMenu';
+import { SwipeRow } from '../components/SwipeRow';
 import { ConfirmDialog, ItemDialog, NameDialog } from '../components/Forms';
 import { Layout } from '../components/Layout';
 import { categoryProgress, progressLabel, sectionProgress } from '../domain/progress';
@@ -73,13 +74,22 @@ function CategoryScreen({ category: c }: { category: Category }) {
     }
   };
 
+  // Suppression immédiate + bandeau « Annuler » (pas de confirmation bloquante).
+  // Le focus part sur « Ajouter un objet » s'il était dans la ligne supprimée.
+  const removeItem = (section: Section, item: Item, fromMenu = false) => {
+    const row = document.getElementById(`chk-${item.id}`)?.closest('li');
+    if (fromMenu || row?.contains(document.activeElement)) focusById(`add-${section.id}`);
+    destructive({ type: 'item/remove', categoryId: c.id, sectionId: section.id, id: item.id }, `${item.name} supprimé`);
+  };
+
   return (
     <Layout
       title={c.name}
       back={{ href: href.home, label: 'Retour aux listes' }}
       actions={
         <ActionsMenu
-          label={`Actions pour la liste ${c.name}`}
+          label={`Options pour la liste ${c.name}`}
+          title={`Liste « ${c.name} »`}
           icon="⋮"
           actions={[
             { label: 'Renommer', onSelect: () => setModal({ kind: 'renameCategory' }) },
@@ -160,7 +170,8 @@ function CategoryScreen({ category: c }: { category: Category }) {
                 </button>
               </h2>
               <ActionsMenu
-                label={`Actions pour la section ${s.name}`}
+                label={`Options pour la section ${s.name}`}
+                title={`Section « ${s.name} »`}
                 actions={[
                   { label: 'Renommer', onSelect: () => setModal({ kind: 'renameSection', section: s }) },
                   { label: 'Monter', disabled: si === 0, onSelect: () => dispatch({ type: 'section/move', categoryId: c.id, id: s.id, delta: -1 }) },
@@ -183,7 +194,11 @@ function CategoryScreen({ category: c }: { category: Category }) {
                   const ii = s.items.indexOf(item);
                   const noteId = `note-${item.id}`;
                   return (
-                    <li key={item.id} className={item.packed ? 'item packed' : 'item'}>
+                    <SwipeRow
+                      key={item.id}
+                      className={item.packed ? 'item packed' : 'item'}
+                      onSwipe={() => removeItem(s, item)}
+                    >
                       <input
                         id={`chk-${item.id}`}
                         type="checkbox"
@@ -217,7 +232,9 @@ function CategoryScreen({ category: c }: { category: Category }) {
                         )}
                       </div>
                       <ActionsMenu
-                        label={`Actions pour ${item.name}`}
+                        label={`Options pour ${item.name}`}
+                        title={item.name}
+                        target={item.name}
                         actions={[
                           { label: 'Modifier', onSelect: () => setModal({ kind: 'editItem', section: s, item }) },
                           { label: 'Monter', disabled: ii === 0, onSelect: () => dispatch({ type: 'item/move', categoryId: c.id, sectionId: s.id, id: item.id, delta: -1 }) },
@@ -225,14 +242,11 @@ function CategoryScreen({ category: c }: { category: Category }) {
                           {
                             label: 'Supprimer',
                             danger: true,
-                            onSelect: () => {
-                              focusById(`add-${s.id}`);
-                              destructive({ type: 'item/remove', categoryId: c.id, sectionId: s.id, id: item.id }, `${item.name} supprimé`);
-                            },
+                            onSelect: () => removeItem(s, item, true),
                           },
                         ]}
                       />
-                    </li>
+                    </SwipeRow>
                   );
                 })}
               </ul>

@@ -79,17 +79,18 @@ h1[tabindex='-1']:focus, h1[tabindex='-1']:focus-visible { outline: none; }
   flex: 1; min-width: 0; margin: 0 .25rem; font-size: 1.35rem; font-weight: 750;
   overflow-wrap: break-word; hyphens: auto;
 }
-.topbar .icon-btn, .topbar .menu .icon-btn { color: var(--on-primary); }
-.topbar .icon-btn:hover { background: rgb(255 255 255 / .12); }
-.topbar :focus-visible { outline-color: var(--on-primary); }
+/* Enfants directs seulement : la feuille d'actions, rendue dans l'en-tête, garde ses couleurs. */
+.topbar > .icon-btn { color: var(--on-primary); }
+.topbar > .icon-btn:hover { background: rgb(255 255 255 / .12); }
+.topbar > :focus-visible { outline-color: var(--on-primary); }
 
-/* ---------- Boutons : cibles ≥ 44 px ---------- */
+/* ---------- Boutons : cibles ≥ 48 px (48 dp Android) ---------- */
 .btn, .icon-btn {
-  min-height: 2.75rem; font: inherit; cursor: pointer;
+  min-height: 3rem; font: inherit; cursor: pointer;
   border-radius: .75rem; color: var(--text);
 }
 .btn { padding: .55rem 1.1rem; font-weight: 650; border: 2px solid var(--border); background: var(--surface); }
-.btn.small { min-height: 2.75rem; padding: .35rem .9rem; font-size: .95rem; border-radius: 2rem; }
+.btn.small { min-height: 3rem; padding: .35rem .9rem; font-size: .95rem; border-radius: 2rem; }
 .btn.block { display: block; width: 100%; text-align: center; }
 .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--surface); }
@@ -100,7 +101,7 @@ h1[tabindex='-1']:focus, h1[tabindex='-1']:focus-visible { outline: none; }
 }
 .btn.ghost:hover { background: var(--chip-bg); }
 .icon-btn {
-  min-width: 2.75rem; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 3rem; display: inline-flex; align-items: center; justify-content: center;
   border: 0; background: transparent; font-size: 1.3rem; text-decoration: none; padding: 0 .5rem;
   border-radius: 50%;
 }
@@ -176,12 +177,23 @@ progress.mini { display: block; height: .25rem; border-radius: 0; }
 
 /* Objets */
 .items { list-style: none; padding: 0; margin: 0; }
-.item { display: flex; align-items: flex-start; gap: .15rem; padding: 0 .35rem 0 1rem; }
+.item { position: relative; overflow: hidden; }
 .item + .item { border-top: 1px solid var(--line); }
+.item-row {
+  position: relative; display: flex; align-items: flex-start; gap: .15rem; padding: 0 .35rem 0 1rem;
+  background: var(--surface); touch-action: pan-y; transition: transform .2s;
+}
+.item.swiping .item-row { transition: none; }
+/* Fond révélé par le glissé : texte + icône, pas seulement la couleur. */
+.swipe-bg {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: .4rem;
+  padding-right: 1.25rem; background: var(--line); color: var(--text); font-weight: 750;
+}
+.item.armed .swipe-bg { background: var(--danger); color: var(--surface); }
 .item-body { flex: 1; min-width: 0; }
 .item label { display: block; padding: .8rem .35rem; min-height: 3rem; cursor: pointer; }
 .item .note { margin: -.55rem 0 0; padding: 0 .35rem .7rem; }
-.item .menu { align-self: center; }
+.item .menu-btn { align-self: center; }
 .item-name { font-weight: 600; }
 .item.packed .item-name { text-decoration: line-through; color: var(--muted); }
 .qty-badge { color: var(--muted); font-weight: 600; }
@@ -203,20 +215,26 @@ input[type='checkbox']:checked { background-color: var(--success); border-color:
 .item input[type='checkbox'] { margin-top: .75rem; }
 input[type='radio'] { width: 1.5rem; height: 1.5rem; accent-color: var(--primary); flex: none; margin: 0; }
 
-/* Menus d'actions */
-.menu { position: relative; }
-.menu .icon-btn { color: var(--muted); }
-.menu-list {
-  position: absolute; right: 0; top: 100%; z-index: 5; min-width: 13rem;
-  list-style: none; margin: .25rem 0 0; padding: .3rem;
-  background: var(--surface); border: 1px solid var(--border); border-radius: .9rem;
-  box-shadow: 0 .75rem 2rem rgb(0 0 0 / .22);
+/* Feuille d'actions (bottom sheet) : en bas d'écran, défile si besoin, jamais coupée. */
+.menu-btn { color: var(--muted); }
+dialog.sheet {
+  width: 100%; max-width: 40rem; margin: auto auto 0; padding: 0;
+  border-width: 1px 1px 0; border-radius: 1.25rem 1.25rem 0 0;
+  max-height: 90vh; max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain;
 }
-.menu-list button {
-  display: block; width: 100%; min-height: 2.75rem; text-align: left; padding: .5rem .8rem;
-  background: none; border: 0; border-radius: .6rem; font: inherit; color: var(--text); cursor: pointer;
+.sheet-body { padding: .25rem .75rem calc(1rem + env(safe-area-inset-bottom)); }
+.sheet-head { display: flex; align-items: center; gap: .5rem; padding-left: .5rem; }
+.sheet-head h2 { flex: 1; min-width: 0; margin: .75rem 0; font-size: 1.2rem; overflow-wrap: break-word; }
+.sheet-list { list-style: none; margin: 0; padding: 0; }
+.sheet-action {
+  display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.25rem;
+  padding: .6rem .75rem; text-align: left; font: inherit; font-size: 1.05rem; font-weight: 600;
+  background: none; border: 0; border-radius: .75rem; color: var(--text); cursor: pointer;
 }
-.menu-list button:hover:not(:disabled) { background: var(--chip-bg); }
+.sheet-action:hover:not(:disabled) { background: var(--chip-bg); }
+.danger-row { margin-top: .35rem; padding-top: .35rem; border-top: 1px solid var(--line); }
+.danger-row .sheet-action { font-weight: 750; }
+.sheet-icon { flex: none; width: 1.5rem; height: 1.5rem; }
 .danger-text { color: var(--danger) !important; }
 
 /* Formulaires */
