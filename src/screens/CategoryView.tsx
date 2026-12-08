@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Ring } from '../components/Ring';
 import { ActionsMenu } from '../components/ActionsMenu';
 import { SwipeRow } from '../components/SwipeRow';
@@ -6,6 +6,7 @@ import { ConfirmDialog, ItemDialog, NameDialog } from '../components/Forms';
 import { Layout } from '../components/Layout';
 import { categoryProgress, progressLabel, sectionProgress } from '../domain/progress';
 import { newId } from '../domain/reducer';
+import { matchSection } from '../domain/search';
 import type { Category, Item, Section } from '../domain/schema';
 import { href, navigate } from '../router';
 import { useStore } from '../store';
@@ -41,13 +42,26 @@ function CategoryScreen({ category: c }: { category: Category }) {
   const [modal, setModal] = useState<Modal>({ kind: 'none' });
   const close = () => setModal({ kind: 'none' });
   const total = categoryProgress(c);
+  const [query, setQueryRaw] = useState('');
+  const setQuery = (q: string) => {
+    setQueryRaw(q);
+    setSearchFolded(new Set());
+  };
+  const searching = query.trim() !== '';
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchId = useId();
+  // Pendant une recherche : tous les objets correspondants, cochés ou non, sections dépliées.
+  const matches = new Map(c.sections.map((s) => [s.id, searching ? matchSection(s, query) : null]));
+  const found = searching ? [...matches.values()].reduce((n, m) => n + (m?.length ?? 0), 0) : 0;
   // Sections repliées : au départ, celles qui sont déjà complètes.
   const [collapsed, setCollapsed] = useState<Set<string>>(
     () => new Set(c.sections.filter((s) => s.items.length > 0 && s.items.every((i) => i.packed)).map((s) => s.id)),
   );
   const allCollapsed = c.sections.length > 0 && c.sections.every((s) => collapsed.has(s.id));
+  // Replis propres à la recherche : chaque nouvelle frappe redéplie tous les résultats.
+  const [searchFolded, setSearchFolded] = useState<Set<string>>(() => new Set());
   const toggleSection = (id: string) =>
-    setCollapsed((prev) => {
+    (searching ? setSearchFolded : setCollapsed)((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -58,7 +72,7 @@ function CategoryScreen({ category: c }: { category: Category }) {
     const willPack = !item.packed;
     // Si l'objet va disparaître (filtre actif), on déplace le focus sur l'objet suivant
     // pour ne pas perdre l'utilisateur clavier / TalkBack (RGAA 12.x, WCAG 2.4.3).
-    if (willPack && c.hidePacked) {
+    if (willPack && c.hidePacked && !searching) {
       const visible = section.items.filter((i) => !i.packed);
       const idx = visible.findIndex((i) => i.id === item.id);
       const next = visible[idx + 1] ?? visible[idx - 1];
@@ -78,7 +92,11 @@ function CategoryScreen({ category: c }: { category: Category }) {
   // Le focus part sur « Ajouter un objet » s'il était dans la ligne supprimée.
   const removeItem = (section: Section, item: Item, fromMenu = false) => {
     const row = document.getElementById(`chk-${item.id}`)?.closest('li');
-    if (fromMenu || row?.contains(document.activeElement)) focusById(`add-${section.id}`);
+    if (fromMenu || row?.contains(document.activeElement)) {
+      // En recherche, la section peut disparaître avec son dernier résultat : retour au champ.
+      if (searching) requestAnimationFrame(() => searchRef.current?.focus());
+      else focusById(`add-${section.id}`);
+    }
     destructive({ type: 'item/remove', categoryId: c.id, sectionId: section.id, id: item.id }, `${item.name} supprimé`);
   };
 
@@ -118,35 +136,84 @@ function CategoryScreen({ category: c }: { category: Category }) {
           )}
         </div>
       </div>
-      <div className="toolbar">
-        <div className="field check pill">
-          <input
-            id="hide-packed"
-            type="checkbox"
-            checked={c.hidePacked}
-            onChange={() => dispatch({ type: 'category/toggleHidePacked', id: c.id })}
-          />
-          <label htmlFor="hide-packed">Seulement ce qui manque</label>
-        </div>
-        {c.sections.length > 1 && (
+      <div className="search" role="search">
+        <label htmlFor={searchId} className="sr-only">
+          Rechercher un objet dans {c.name}
+        </label>
+        <svg className="search-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22">
+          <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+          <path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+        <input
+          ref={searchRef}
+          id={searchId}
+          type="search"
+          placeholder="Rechercher un objet"
+          autoComplete="off"
+          enterKeyHint="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && query) {
+              e.preventDefault();
+              setQuery('');
+            }
+          }}
+        />
+        {query && (
           <button
             type="button"
-            className="btn small"
-            onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(c.sections.map((s) => s.id)))}
+            className="icon-btn"
+            onClick={() => {
+              setQuery('');
+              searchRef.current?.focus();
+            }}
           >
-            {allCollapsed ? 'Tout déplier' : 'Tout replier'}
+            <span aria-hidden="true">×</span>
+            <span className="sr-only">Effacer la recherche</span>
           </button>
         )}
       </div>
+      <p className="hint search-status" role="status">
+        {searching &&
+          (found === 0
+            ? `Aucun objet ne correspond à « ${query.trim()} ».`
+            : `${found} objet${found > 1 ? 's' : ''} trouvé${found > 1 ? 's' : ''}`)}
+      </p>
+
+      {!searching && (
+        <div className="toolbar">
+          <div className="field check pill">
+            <input
+              id="hide-packed"
+              type="checkbox"
+              checked={c.hidePacked}
+              onChange={() => dispatch({ type: 'category/toggleHidePacked', id: c.id })}
+            />
+            <label htmlFor="hide-packed">Seulement ce qui manque</label>
+          </div>
+          {c.sections.length > 1 && (
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(c.sections.map((s) => s.id)))}
+            >
+              {allCollapsed ? 'Tout déplier' : 'Tout replier'}
+            </button>
+          )}
+        </div>
+      )}
 
       {c.sections.length === 0 && <p className="empty">Commencez par ajouter une section, par exemple « Documents ».</p>}
 
       {c.sections.map((s, si) => {
         const sp = sectionProgress(s);
-        const visible = c.hidePacked ? s.items.filter((i) => !i.packed) : s.items;
+        const hits = matches.get(s.id);
+        if (hits && hits.length === 0) return null;
+        const visible = hits ?? (c.hidePacked ? s.items.filter((i) => !i.packed) : s.items);
         const headingId = `h-${s.id}`;
         const bodyId = `b-${s.id}`;
-        const isCollapsed = collapsed.has(s.id);
+        const isCollapsed = (searching ? searchFolded : collapsed).has(s.id);
         return (
           <section key={s.id} className={sp.total > 0 && sp.packed === sp.total ? 'section complete' : 'section'} aria-labelledby={headingId}>
             <div className="section-head">
@@ -186,7 +253,7 @@ function CategoryScreen({ category: c }: { category: Category }) {
             </div>
             <progress className="mini" max={sp.total || 1} value={sp.packed} aria-hidden="true" />
             <div id={bodyId} hidden={isCollapsed}>
-            {c.hidePacked && sp.total > 0 && visible.length === 0 ? (
+            {!searching && c.hidePacked && sp.total > 0 && visible.length === 0 ? (
               <p className="done">Section complète</p>
             ) : (
               <ul className="items">
