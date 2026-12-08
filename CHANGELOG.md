@@ -2,7 +2,7 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [1.3.0] — 2026-12-08
 ### Ajouté
 - **Recherche dans une liste** : filtre au fil de la frappe (nom, note, section), sans tenir compte
   des majuscules, accents ni apostrophes ; nombre de résultats annoncé ; « Effacer » et Échap.
