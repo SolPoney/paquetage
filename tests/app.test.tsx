@@ -172,6 +172,62 @@ describe('parcours principal', () => {
   });
 });
 
+describe('recherche dans une liste', () => {
+  const search = () => screen.getByRole('searchbox', { name: 'Rechercher un objet dans Australie' });
+
+  it('filtre sans accents ni majuscules, annonce le nombre et garde les objets cochés', async () => {
+    const { user } = setup();
+    await openAustralia(user);
+    await user.click(screen.getByRole('checkbox', { name: 'Seulement ce qui manque' }));
+    await user.click(screen.getByRole('checkbox', { name: /^Passeport/ }));
+    await user.type(search(), 'PASSEPORT');
+    expect(screen.getByRole('checkbox', { name: /^Passeport/ })).toBeChecked();
+    // eVisitor sort aussi : sa note dit « Lié au passeport ».
+    expect(screen.getByRole('checkbox', { name: /^eVisitor/ })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /^Cadenas/ })).not.toBeInTheDocument();
+    expect(screen.getByText('2 objets trouvés')).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('checkbox', { name: 'Seulement ce qui manque' })).not.toBeInTheDocument();
+    // Seules les sections qui contiennent un résultat restent affichées.
+    expect(screen.getAllByRole('region')).toHaveLength(1);
+  });
+
+  it('cherche aussi dans les notes et dans les sections repliées', async () => {
+    const { user } = setup();
+    await openAustralia(user);
+    await user.click(screen.getByRole('button', { name: 'Tout replier' }));
+    await user.type(search(), 'creme');
+    const box = screen.getByRole('checkbox', { name: /^Crème solaire/ });
+    expect(box).toBeVisible();
+    await user.click(box);
+    expect(box).toBeChecked();
+  });
+
+  it('aucun résultat : message clair ; « Effacer » et Échap rendent toute la liste', async () => {
+    const { user } = setup();
+    await openAustralia(user);
+    await user.type(search(), 'parapluie');
+    expect(screen.getByText('Aucun objet ne correspond à « parapluie ».')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Effacer la recherche' }));
+    expect(search()).toHaveValue('');
+    expect(search()).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: /^eVisitor/ })).toBeInTheDocument();
+    await user.type(search(), 'xyz{Escape}');
+    expect(search()).toHaveValue('');
+  });
+
+  it('un résultat se modifie et se supprime depuis la recherche', async () => {
+    const { user } = setup();
+    await openAustralia(user);
+    await user.type(search(), 'cadenas');
+    await user.click(screen.getByRole('button', { name: 'Options pour Cadenas' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Cadenas' })).getByRole('button', { name: /Supprimer/ }));
+    expect(screen.queryByRole('checkbox', { name: /^Cadenas/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Aucun objet ne correspond à « cadenas ».')).toBeInTheDocument();
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+    expect(search()).toHaveFocus();
+  });
+});
+
 describe('accessibilité automatisée (axe-core, WCAG 2.2 AA)', () => {
   it('accueil', async () => {
     const { container } = setup();
@@ -181,6 +237,13 @@ describe('accessibilité automatisée (axe-core, WCAG 2.2 AA)', () => {
   it('catégorie', async () => {
     const { user, container } = setup();
     await openAustralia(user);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('catégorie en cours de recherche', async () => {
+    const { user, container } = setup();
+    await openAustralia(user);
+    await user.type(screen.getByRole('searchbox'), 'passeport');
     expect(await axeViolations(container)).toEqual([]);
   });
 

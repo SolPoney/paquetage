@@ -3,6 +3,7 @@ import { emptyState, reducer, type Action } from '../src/domain/reducer';
 import { categoryProgress, progressLabel } from '../src/domain/progress';
 import { StateSchema } from '../src/domain/schema';
 import { buildAustralia } from '../src/domain/seed';
+import { matchSection, normalize } from '../src/domain/search';
 
 const run = (...actions: Action[]) => actions.reduce(reducer, emptyState());
 const base = (): Action[] => [
@@ -76,5 +77,34 @@ describe('modèle Australie (US-23)', () => {
     expect(StateSchema.safeParse({ version: 1, categories: [c], settings: { theme: 'system' } }).success).toBe(true);
     expect(c.name).toBe('Australie');
     expect(categoryProgress(c).total).toBeGreaterThan(30);
+  });
+});
+
+describe('recherche', () => {
+  const section = {
+    id: 's1',
+    name: 'Soute – Plage',
+    items: [
+      { id: 'a', name: 'Lunettes de natation', qty: 1, note: '', packed: false, toBuy: false },
+      { id: 'b', name: 'Serviette de bain', qty: 1, note: 'Surtout si auberge de jeunesse', packed: true, toBuy: false },
+      { id: 'c', name: 'Carte d’alerte médicale', qty: 1, note: '', packed: false, toBuy: false },
+    ],
+  };
+
+  it('normalise casse, accents, espaces, apostrophes et tirets', () => {
+    expect(normalize('  Carte d’Alerte   MÉDICALE ')).toBe("carte d'alerte medicale");
+    expect(normalize('Paris–Aéroport')).toBe(normalize('paris-aeroport'));
+  });
+
+  it('cherche dans le nom et la note, tous les mots dans n’importe quel ordre', () => {
+    expect(matchSection(section, 'medicale').map((i) => i.id)).toEqual(['c']);
+    expect(matchSection(section, 'AUBERGE').map((i) => i.id)).toEqual(['b']);
+    expect(matchSection(section, 'natation lunettes').map((i) => i.id)).toEqual(['a']);
+    expect(matchSection(section, 'lunettes ski')).toEqual([]);
+  });
+
+  it('le nom de la section renvoie toute la section ; une recherche vide ne filtre rien', () => {
+    expect(matchSection(section, 'plage')).toHaveLength(3);
+    expect(matchSection(section, '   ')).toHaveLength(3);
   });
 });
